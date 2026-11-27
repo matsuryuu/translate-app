@@ -1,3 +1,4 @@
+// v001_002: 翻訳失敗を安全なメッセージで通知。既存の再接続・翻訳設定を維持。
 // ===== 01 Server Setup =====
 // [01-1] Imports
 import express from "express";
@@ -304,8 +305,24 @@ io.on("connection", (socket) => {
       r.logs.unshift({ userId, text, result: acc });
       if (r.logs.length > 50) r.logs.pop();
     } catch (e) {
-      console.error("翻訳エラー:", e);
-      io.to(room).emit("translate error", { userId, message: "翻訳失敗" });
+      // 生のエラーに含まれ得る認証情報や入力文をログへ出さない。
+      const status = e?.status;
+      const code = e?.code;
+      const type = e?.type;
+      console.error("翻訳エラー:", { status, code, type });
+
+      let message = "翻訳に失敗しました。少し待ってから再試行してください。";
+      if (type === "insufficient_quota" ||
+          ["insufficient_quota", "credit_balance_exhausted", "organization_usage_limit_exceeded"].includes(code)) {
+        message = "翻訳APIの利用残高または利用上限に達しています。管理者がAPIの請求・利用上限を確認してください。";
+      } else if (status === 401) {
+        message = "翻訳APIの認証に失敗しました。管理者がサーバーのAPIキー設定を確認してください。";
+      } else if (status === 403 || status === 404) {
+        message = "翻訳APIまたはモデルを利用できません。管理者がAPIの利用権限とモデル設定を確認してください。";
+      } else if (status === 429) {
+        message = "翻訳リクエストが集中しています。少し待ってから再試行してください。";
+      }
+      io.to(room).emit("translate error", { userId, message });
     }
   });
 

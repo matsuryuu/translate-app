@@ -1,6 +1,7 @@
+// v001_002: 翻訳エラーを結果欄へ表示。旧サーバーの通知にも対応。
 // ===== 01 App State =====
 // [01-1] Load Check
-console.log("✅ client.js loaded");
+console.log("✅ client.js loaded (v001_002)");
 
 // [01-2] Socket.IO Setup
 const socket = io("https://translate-app-backend.onrender.com", {
@@ -452,6 +453,15 @@ socket.on("sync input", ({ userId, text }) => {
 socket.on("stream", ({ userId, text }) => {
   const el = document.getElementById(`output-${userId}`);
   if (el) requestAnimationFrame(() => (el.value = text));
+});
+
+// [06-6a] Translation Error
+// 失敗時に「翻訳中」のままにならないよう、理由を結果欄へ表示する。
+socket.on("translate error", ({ userId, message }) => {
+  const out = document.getElementById(`output-${userId}`);
+  if (out) {
+    out.value = message || "翻訳に失敗しました。少し待ってから再試行してください。";
+  }
 });
 
 // [06-7] Translation Complete
